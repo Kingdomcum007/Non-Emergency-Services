@@ -1,0 +1,49 @@
+variables:
+  FLUTTER_IMAGE: "ghcr.io/cirruslabs/flutter:stable"
+  PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
+
+image: $FLUTTER_IMAGE
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+cache:
+  key: "$CI_JOB_NAME"
+  paths:
+    - .pub-cache/
+  policy: pull-push
+
+stages:
+  - analyze
+  - test
+  - build
+
+before_script:
+  - flutter --version
+  - flutter pub get
+  - |
+    if [ -z "$API_BASE_URL" ]; then
+      echo "API_BASE_URL variable is missing"; exit 1
+    fi
+    printf "API_BASE_URL=%s\n" "$API_BASE_URL" > .env
+
+analyze:
+  stage: analyze
+  script:
+    - flutter analyze --fatal-infos
+
+unit_test:
+  stage: test
+  script:
+    - flutter test --reporter expanded
+
+build_apk:
+  stage: build
+  script:
+    - flutter build apk --release --no-pub --dart-define=API_BASE_URL="$API_BASE_URL"
+  artifacts:
+    paths:
+      - build/app/outputs/flutter-apk/app-release.apk
+    expire_in: 1 week
+    when: on_success
